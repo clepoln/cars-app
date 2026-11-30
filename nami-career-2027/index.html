@@ -154,7 +154,7 @@ root.querySelector('#restart').addEventListener('click',()=>{form.reset();root.q
 const home=document.getElementById('homePage'),quiz=document.getElementById('quizPage'),interview=document.getElementById('interviewPage'),hr=document.getElementById('hrPage');
 if(!home||!quiz||!interview||!hr)return;
 const valid=new Set(['home','consultant','interview','hr']);
-function show(p){const pages={home:home,consultant:quiz,interview:interview,hr:hr};if(!valid.has(p))p='home';Object.entries(pages).forEach(([k,v])=>v.classList.toggle('hidden',k!==p));window.scrollTo({top:0,behavior:'auto'});}
+function show(p){const pages={home:home,consultant:quiz,interview:interview,hr:hr};if(!valid.has(p))p='home';if(p!=='interview'&&window.namiStopInterviewAudio)window.namiStopInterviewAudio();Object.entries(pages).forEach(([k,v])=>v.classList.toggle('hidden',k!==p));window.scrollTo({top:0,behavior:'auto'});}
 function go(p){history.replaceState(null,'',location.pathname+location.search+(p==='home'?'':'#'+p));show(p);}
 document.getElementById('heroStart').addEventListener('click',()=>go('consultant'));
 document.getElementById('startInterview').addEventListener('click',()=>go('interview'));
@@ -251,15 +251,18 @@ mic.addEventListener('click',()=>{
 });
 document.getElementById('interviewRepeat').addEventListener('click',()=>{if(done)return;if(listening){try{rec.stop();}catch(e){}}if(dialog.length&&dialog[dialog.length-1].who==='ai'){dialog.pop();historyEl.lastElementChild?.remove();}speak(q);});
 document.getElementById('interviewEnd').addEventListener('click',finishInterview);
+window.namiStopInterviewAudio=()=>{if(rec&&listening){rec.onend=null;try{rec.stop();}catch(e){}}rec=null;listening=false;if(synth)synth.cancel();clearTimeout(timer);};
 function buildSummary(){
  const combined=answers.join(' ')+' '+cvText;
  const tech=['Python','C++','SQL','AutoCAD','КОМПАС-3D','SolidWorks','MATLAB','Excel','ЧПУ','диагностика','испытания','проектирование'];
  const skills=tech.filter(x=>combined.toLowerCase().includes(x.toLowerCase()));
+ const labels=['ОБРАЗОВАНИЕ И ОПЫТ','МОТИВАЦИЯ И ПРОФЕССИОНАЛЬНЫЕ ИНТЕРЕСЫ','ПРОЕКТЫ И ПРАКТИЧЕСКИЕ ЗАДАЧИ','ИНСТРУМЕНТЫ И НАВЫКИ','ПЛАНЫ И ГОТОВНОСТЬ К НАЧАЛУ','ДОПОЛНИТЕЛЬНЫЕ СВЕДЕНИЯ'];
+ const slots=answers.map((t,k)=>labels[k]+'\n'+(t.length>230?t.slice(0,227)+'…':t));
  return ['НАМИ — УПРАВЛЕНИЕ ПОДБОРА И АДАПТАЦИИ','КРАТКАЯ ВЫЖИМКА ПО ГОЛОСОВОМУ ИНТЕРВЬЮ • ДЕМО','Дата: '+new Date().toLocaleDateString('ru-RU'),
- 'Специальность: '+occupation,'Формат: '+goal,'Резюме: '+(cv?cv.name:'не прикреплено'),'Ответов: '+answers.length,'','ОТВЕТЫ КАНДИДАТА (КРАТКО)',
- ...answers.map((t,k)=>(k+1)+'. '+(t.length>240?t.slice(0,237)+'…':t)),'','УПОМЯНУТЫЕ НАВЫКИ',skills.join(', ')||'Не выделены автоматически',
+ 'Специальность: '+occupation,'Формат: '+goal,'Резюме: '+(cv?cv.name:'не прикреплено'),'Ответов: '+answers.length,'',
+ ...slots.flatMap(x=>[x,'']),'ИНСТРУМЕНТЫ, УПОМЯНУТЫЕ В ИНТЕРВЬЮ И РЕЗЮМЕ',skills.join(', ')||'Не выделены автоматически',
  '','СЛЕДУЮЩИЙ ШАГ','Уточнить профиль, сроки и возможность '+(goal==='Практика'?'прохождения практики':'трудоустройства')+' при личном контакте.',
- '','Демо: не ИИ-оценка. Резюме и ответы не переданы в НАМИ. Для кадрового резерва требуется отдельное согласие.'].join('\n');
+ '','Демо: формирование по шаблону из ответов, без полноценной ИИ-оценки. Резюме и ответы не переданы в НАМИ. Для кадрового резерва требуется отдельное согласие.'].join('\n');
 }
 function finishInterview(){
  if(done)return;done=true;if(rec&&listening){rec.onend=null;try{rec.stop();}catch(e){}}listening=false;rec=null;
